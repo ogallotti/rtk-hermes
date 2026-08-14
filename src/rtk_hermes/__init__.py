@@ -25,7 +25,7 @@ import time
 from dataclasses import asdict, dataclass
 from typing import Optional
 
-__version__ = "1.2.3"
+__version__ = "1.2.4"
 
 logger = logging.getLogger(__name__)
 
@@ -219,46 +219,47 @@ def _try_rewrite(command: str, *, config: RtkHermesConfig | None = None) -> Opti
         _metrics.total_rewrite_ms += (time.perf_counter() - started) * 1000
 
 
-def _pre_tool_call(*, tool_name: str, args: dict, task_id: str = "", **_kwargs) -> None:
-    """pre_tool_call hook: rewrite terminal commands to use RTK.
+def _rtk_middleware(*, tool_name: str, args: dict, **_kwargs) -> Optional[dict]:
+    """tool_request middleware: rewrite terminal commands to use RTK.
 
-    Mutates ``args["command"]`` in-place when RTK provides a rewrite. The dict
-    is mutable, so changes propagate to the caller without needing a return
-    value.
+    Returns ``{"args": modified_args}`` when RTK provides a rewrite, or
+    ``None`` to leave the request unchanged.
     """
     if tool_name != "terminal":
-        return
+        return None
 
     cfg = _load_config()
     if cfg.mode == "off":
-        return
+        return None
 
     backend = _current_terminal_backend(args)
     if not _backend_enabled(backend, cfg):
         _metrics.skipped_backend += 1
         logger.debug("[rtk] rewrite skipped for terminal backend %s", backend)
-        return
+        return None
 
     command = args.get("command")
     if not isinstance(command, str) or not command.strip():
-        return
+        return None
 
     stripped = command.lstrip()
     if stripped.startswith("rtk ") or stripped.startswith(": RTK && "):
-        return
+        return None
 
     rewritten = _try_rewrite(command, config=cfg)
     if not rewritten:
-        return
+        return None
 
     logger.debug("[rtk] rewrite candidate accepted")
     if cfg.mode == "suggest":
         _metrics.suggested += 1
         logger.info("[rtk] rewrite suggestion available")
-        return
+        return None
 
-    args["command"] = _with_preview_marker(rewritten, enabled=cfg.preview_marker)
+    new_args = dict(args)
+    new_args["command"] = _with_preview_marker(rewritten, enabled=cfg.preview_marker)
     _metrics.rewritten += 1
+    return {"args": new_args}
 
 
 def _metrics_snapshot() -> dict:
@@ -328,5 +329,5 @@ def register(ctx) -> None:
         logger.warning("[rtk] rtk binary not found in PATH — rewrite hook disabled")
         return
 
-    ctx.register_hook("pre_tool_call", _pre_tool_call)
+    ctx.register_middleware("tool_request", _rtk_middleware)
     logger.info("[rtk] Hermes plugin registered")

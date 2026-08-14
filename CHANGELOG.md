@@ -2,6 +2,12 @@
 
 All notable changes to `rtk-hermes` are documented here.
 
+## 1.2.4 - 2026-08-14
+
+### Fixed
+
+- Migrated from deprecated `pre_tool_call` hook to `tool_request` middleware to fix silent failures on Hermes v0.19.0+. The old hook contract changed to block/approve-only in v0.19, so in-place arg mutation was no longer read by the executor. This is a **required update** for Hermes v0.19+ users.
+
 ## 1.2.3 - 2026-05-04
 
 ### Fixed

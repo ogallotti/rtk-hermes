@@ -20,10 +20,11 @@ RTK then returns filtered output to the LLM, which usually means fewer tokens in
 ## Status
 
 - Hermes plugin entry point: `rtk-rewrite = "rtk_hermes"`
-- Hermes hook used: `pre_tool_call`
+- Hermes hook used: `tool_request` middleware (replaced deprecated `pre_tool_call` hook in v1.2.4)
 - Default mode: rewrite terminal commands in place
 - Failure mode: fail open; original command runs unchanged
-- Current PyPI/GitHub release: `v1.2.3`
+- Current PyPI/GitHub release: `v1.2.4`
+- Hermes compatibility: v0.19.0+ (v1.2.4 required; v1.2.3 silently fails on v0.19+)
 - PyPI publishing: automated through GitHub Actions Trusted Publishing; no long-lived PyPI token is required.
 
 ## Installation
@@ -102,10 +103,10 @@ Current Hermes CLI caveat: `hermes plugins enable rtk-rewrite` may not recognize
 
 ```text
 Agent calls terminal(command="cargo test --nocapture")
-  -> rtk-hermes receives Hermes' pre_tool_call hook
+  -> rtk-hermes receives tool_request middleware
   -> plugin calls: rtk rewrite "cargo test --nocapture"
   -> RTK returns: rtk cargo test --nocapture
-  -> plugin mutates args["command"] in place
+  -> middleware returns {"args": {"command": "rtk cargo test --nocapture"}}
   -> Hermes executes the rewritten command
   -> RTK-filtered output reaches the model
 ```

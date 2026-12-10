@@ -30,6 +30,10 @@ __version__ = "1.2.3"
 logger = logging.getLogger(__name__)
 
 _rtk_available: Optional[bool] = None
+# Set once register() has run. The pip entry point (rtk-rewrite) and the
+# directory plugin (rtk-hermes) share this module, so if both are enabled
+# the hook and /rtk command must only be registered once.
+_registered: bool = False
 
 # `rtk rewrite` exit codes:
 # 0 = rewrite allowed, 1 = no equivalent, 2 = deny, 3 = ask/confirm.
@@ -312,10 +316,16 @@ def _handle_command(raw_args: str = "") -> str:
 
 def register(ctx) -> None:
     """Entry point called by the Hermes plugin system."""
+    global _registered
     cfg = _load_config()
     if cfg.mode == "off":
         logger.info("[rtk] Hermes plugin disabled by RTK_HERMES_MODE=off")
         return
+
+    if _registered:
+        logger.debug("[rtk] already registered; skipping duplicate registration")
+        return
+    _registered = True
 
     register_command = getattr(ctx, "register_command", None)
     if callable(register_command):

@@ -29,6 +29,7 @@ def test_package_metadata_matches_module():
 @pytest.fixture(autouse=True)
 def _reset_state(monkeypatch):
     rtk_hermes._rtk_available = None
+    rtk_hermes._registered = False
     rtk_hermes._reset_metrics()
     monkeypatch.delenv("RTK_HERMES_MODE", raising=False)
     monkeypatch.delenv("RTK_HERMES_TIMEOUT_MS", raising=False)
@@ -385,6 +386,33 @@ class TestRegister:
         ctx = MagicMock()
         with patch.object(rtk_hermes, "_check_rtk", return_value=False):
             rtk_hermes.register(ctx)
+
+    def test_double_registration_is_a_noop(self):
+        ctx = MagicMock()
+        with patch.object(rtk_hermes, "_check_rtk", return_value=True):
+            rtk_hermes.register(ctx)
+            rtk_hermes.register(ctx)
+        ctx.register_hook.assert_called_once_with("pre_tool_call", rtk_hermes._pre_tool_call)
+        ctx.register_command.assert_called_once()
+
+
+class TestDirectoryPlugin:
+    def test_plugin_yaml_declares_pre_tool_call_hook(self):
+        text = (ROOT / "plugin.yaml").read_text()
+        assert "name: rtk-hermes" in text
+        assert f"version: {rtk_hermes.__version__}" in text
+        assert "pre_tool_call" in text
+
+    def test_root_init_exposes_register(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "rtk_hermes_directory_shim", ROOT / "__init__.py"
+        )
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        assert module.register is rtk_hermes.register
 
 
 class TestIntegration:

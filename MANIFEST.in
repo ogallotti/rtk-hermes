@@ -1,6 +1,8 @@
 include README.md
 include LICENSE
 include CHANGELOG.md
+include plugin.yaml
+include __init__.py
 include CONTRIBUTING.md
 include SECURITY.md
 recursive-include tests *.py
